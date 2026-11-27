@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Новая задача</title>
+<style>
+  :root{
+    --bg:#0f1117; --card:#1a1d27; --accent:#4f8cff; --accent2:#3b6fd4;
+    --text:#e8eaf0; --muted:#9aa0b0; --ok:#3ecf8e; --err:#ff6b6b; --line:#2a2e3d;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; font-family:-apple-system,Segoe UI,Roboto,sans-serif;}
+  body{background:radial-gradient(1200px 600px at 20% -10%, #1c2440 0%, var(--bg) 55%);
+       color:var(--text); min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px;}
+  .card{width:100%; max-width:420px; background:var(--card); border:1px solid var(--line);
+        border-radius:18px; padding:26px; box-shadow:0 20px 50px rgba(0,0,0,.4);}
+  h1{font-size:20px; margin-bottom:4px;}
+  p.sub{color:var(--muted); font-size:13px; margin-bottom:20px;}
+  label{display:block; font-size:12px; color:var(--muted); margin:14px 0 6px;}
+  input,select,textarea{width:100%; padding:12px 14px; background:#11131b; color:var(--text);
+        border:1px solid var(--line); border-radius:10px; font-size:15px; outline:none;}
+  input:focus,select:focus,textarea:focus{border-color:var(--accent);}
+  textarea{min-height:70px; resize:vertical;}
+  .row{display:flex; gap:10px;} .row>div{flex:1;}
+  button{width:100%; margin-top:22px; padding:14px; border:none; border-radius:12px;
+        background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff;
+        font-size:16px; font-weight:600; cursor:pointer;}
+  button:active{transform:scale(.98);}
+  .status{margin-top:16px; text-align:center; font-size:14px; min-height:20px; color:var(--muted);}
+  .status.ok{color:var(--ok);} .status.err{color:var(--err);}
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>🆕 Новая задача</h1>
+    <p class="sub">Заполни и получи уведомление в Telegram</p>
+
+    <form id="taskForm">
+      <label>Секретный ключ</label>
+      <input id="secret" type="password" placeholder="••••••••" autocomplete="off">
+
+      <label>Что сделать *</label>
+      <input id="title" type="text" placeholder="Пройти курс" required>
+
+      <label>Описание</label>
+      <textarea id="description" placeholder="Например: курс по Python, модуль 3"></textarea>
+
+      <div class="row">
+        <div>
+          <label>Дедлайн</label>
+          <input id="deadline" type="date">
+        </div>
+        <div>
+          <label>Приоритет</label>
+          <select id="priority">
+            <option value="">—</option>
+            <option>🔴 Высокий</option>
+            <option>🟡 Средний</option>
+            <option>🟢 Низкий</option>
+          </select>
+        </div>
+      </div>
+
+      <button type="submit">Отправить в Telegram</button>
+    </form>
+    <div id="status" class="status"></div>
+  </div>
+
+<script>
+  const form = document.getElementById('taskForm');
+  const statusEl = document.getElementById('status');
+  const secretInput = document.getElementById('secret');
+
+  // запоминаем секрет, чтобы не вводить каждый раз
+  secretInput.value = localStorage.getItem('apiSecret') || '';
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    statusEl.textContent = 'Отправляем…';
+    statusEl.className = 'status';
+
+    const payload = {
+      secret: secretInput.value.trim(),
+      title: document.getElementById('title').value.trim(),
+      description: document.getElementById('description').value.trim(),
+      deadline: document.getElementById('deadline').value,
+      priority: document.getElementById('priority').value,
+    };
+    localStorage.setItem('apiSecret', payload.secret);
+
+    try {
+      const r = await fetch('/api/task', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await r.json();
+      if (r.ok) {
+        statusEl.textContent = '✅ Задача ушла в Telegram';
+        statusEl.className = 'status ok';
+        const secret = localStorage.getItem('apiSecret');
+        form.reset();
+        secretInput.value = secret;
+      } else {
+        statusEl.textContent = '❌ ' + (data.error || 'Ошибка сервера');
+        statusEl.className = 'status err';
+      }
+    } catch (err) {
+      statusEl.textContent = '❌ Сеть: ' + err.message;
+      statusEl.className = 'status err';
+    }
+  });
+</script>
+</body>
+</html>
